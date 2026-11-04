@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+app/.venv/
+.venv/
+
+# Logs / local state
+*.log
+*.tmp
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
