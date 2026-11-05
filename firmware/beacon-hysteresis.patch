@@ -1,0 +1,36 @@
+﻿diff --git a/firmware/battery_report.c b/firmware/battery_report.c
+index f69d1d4..162bb50 100644
+--- a/firmware/battery_report.c
++++ b/firmware/battery_report.c
+@@ -33,6 +33,12 @@ extern void bluetooth_send_consumer(uint16_t data);
+ #ifndef BATTERY_BEACON_MIN_INTERVAL
+ #    define BATTERY_BEACON_MIN_INTERVAL 60000
+ #endif
++#ifndef BATTERY_BEACON_REFRESH_INTERVAL
++#    define BATTERY_BEACON_REFRESH_INTERVAL 300000
++#endif
++#ifndef BATTERY_BEACON_LEVEL_HYSTERESIS
++#    define BATTERY_BEACON_LEVEL_HYSTERESIS 2
++#endif
+ #ifndef BATTERY_BEACON_RELEASE_DELAY
+ #    define BATTERY_BEACON_RELEASE_DELAY 20
+ #endif
+@@ -112,9 +118,15 @@ void battery_report_task(void) {
+     if (!last_activity || timer_elapsed32(last_activity) > BATTERY_BEACON_ACTIVITY_WINDOW) return;
+     if (!last_key_event || timer_elapsed32(last_key_event) < BATTERY_BEACON_QUIET_TIME) return;
+ 
+-    uint8_t percent  = battery_report_percent();
+-    bool    charging = usb_power_connected();
+-    bool    due      = last_beacon == 0 || timer_elapsed32(last_beacon) >= BATTERY_BEACON_MIN_INTERVAL || percent != last_percent || charging != last_charging;
++    const uint8_t  percent    = battery_report_percent();
++    const bool     charging   = usb_power_connected();
++    const uint32_t since_last = last_beacon == 0 ? UINT32_MAX : timer_elapsed32(last_beacon);
++    const bool     min_elapsed = last_beacon == 0 || since_last >= BATTERY_BEACON_MIN_INTERVAL;
++    const bool     level_changed = last_percent != BATTERY_REPORT_PERCENT_UNKNOWN &&
++                                   (percent > last_percent ? percent - last_percent : last_percent - percent) >= BATTERY_BEACON_LEVEL_HYSTERESIS;
++    const bool     due = last_beacon == 0 ||
++                         since_last >= BATTERY_BEACON_REFRESH_INTERVAL ||
++                         (min_elapsed && (level_changed || charging != last_charging));
+ 
+     if (due) battery_report_send_beacon();
+ #endif
