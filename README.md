@@ -373,6 +373,30 @@ make keychron/k1_pro/ansi/rgb:via
 
 ---
 
+## Использованные проекты и ссылки
+
+- [Keychron/qmk_firmware](https://github.com/Keychron/qmk_firmware) — форк QMK,
+  на ветке `bluetooth_playground` основана прошивка.
+- [QMK Firmware](https://github.com/qmk/qmk_firmware) — QMK, raw HID и
+  API-модули.
+- [QMK ChibiOS](https://github.com/qmk/ChibiOS) и
+  [ChibiOS-Contrib](https://github.com/qmk/ChibiOS-Contrib) — RTOS-сабмодули
+  QMK.
+- [QMK LUFA](https://github.com/qmk/lufa) — USB-стек QMK.
+- [xPack ARM GCC](https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack) —
+  тулчейн для сборки прошивки.
+- [dfu-util](https://dfu-util.sourceforge.net/) — прошивка STM32 DFU.
+- [Zadig / libwdi](https://github.com/pbatard/libwdi) и
+  [zadig.akeo.ie](https://zadig.akeo.ie/) — установка WinUSB-драйвера для DFU.
+- [QMK Toolbox](https://github.com/qmk/qmk_toolbox) — альтернативный способ
+  установки драйвера DFU.
+- [hidapi](https://github.com/libusb/hidapi) — чтение raw HID и consumer
+  reports в Python-версии.
+- [pystray](https://github.com/moses-palmer/pystray) и
+  [Pillow](https://github.com/python-pillow/Pillow) — Python-tray и иконка.
+
+---
+
 ## Лицензия
 
 Прошивка — GPL-2.0-or-later (производная от QMK/Keychron). Приложение — MIT.
