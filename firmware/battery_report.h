@@ -7,8 +7,8 @@
  * This module adds:
  *
  *   1. Raw HID over USB - exact percentage, voltage and flags on request.
- *      The K1 Pro keeps USB enumerated in Bluetooth mode, so this works while
- *      the mode switch is on Bluetooth and a USB cable is connected.
+ *      Available whenever the keyboard exposes its USB HID interface (for
+ *      example in Cable mode).
  *   2. Consumer-page beacon - the level is encoded in unused Consumer usages
  *      (0x0300 + percent while discharging, 0x0380 + percent while charging).
  *      A userspace HID client can read the raw input report over Bluetooth.

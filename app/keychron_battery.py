@@ -2,8 +2,7 @@
 """Keychron K1 Pro battery tray monitor.
 
 Reads battery state from two channels provided by the custom QMK firmware:
-  * raw HID over USB (exact percentage/voltage, works while the mode switch
-    is on Bluetooth and a USB cable is connected)
+  * raw HID over USB (exact percentage and voltage when USB HID is available)
   * a Consumer-page beacon over Bluetooth (percentage only, sent while typing)
 
 Requires: hidapi, pystray, pillow.
@@ -72,11 +71,10 @@ log = logging.getLogger(APP_ID)
 
 
 def _patch_pystray_win32() -> None:
-    """Allow the tray icon to run in restricted/UIPI-limited sessions.
+    """Make pystray tolerate a denied ChangeWindowMessageFilterEx call.
 
-    pystray calls ChangeWindowMessageFilterEx while creating its window and does
-    not tolerate a permission error. The call is only needed for Explorer-restart
-    messages, so a failure can be ignored.
+    The call is only needed for Explorer-restart messages, so environments with
+    limited window-message permissions can safely ignore the error.
     """
     try:
         import pystray._win32 as _win32
