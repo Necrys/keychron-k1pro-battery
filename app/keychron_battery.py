@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import sys
+import tempfile
 import threading
 import time
 import winreg
@@ -70,6 +71,32 @@ DEFAULT_CONFIG = {
 log = logging.getLogger(APP_ID)
 
 
+def _patch_pystray_win32() -> None:
+    """Allow the tray icon to run in restricted/UIPI-limited sessions.
+
+    pystray calls ChangeWindowMessageFilterEx while creating its window and does
+    not tolerate a permission error. The call is only needed for Explorer-restart
+    messages, so a failure can be ignored.
+    """
+    try:
+        import pystray._win32 as _win32
+
+        original = _win32.win32.ChangeWindowMessageFilterEx
+        if getattr(original, "_keychron_safe", False):
+            return
+
+        def safe(*args, **kwargs):
+            try:
+                return original(*args, **kwargs)
+            except Exception:
+                return True
+
+        safe._keychron_safe = True
+        _win32.win32.ChangeWindowMessageFilterEx = safe
+    except Exception:
+        pass
+
+
 class BatteryState:
     def __init__(self) -> None:
         self.percent: Optional[int] = None
@@ -93,9 +120,9 @@ class BatteryState:
 
 
 def load_config() -> dict:
-    os.makedirs(CONFIG_DIR, exist_ok=True)
     cfg = dict(DEFAULT_CONFIG)
     try:
+        os.makedirs(CONFIG_DIR, exist_ok=True)
         with open(CONFIG_PATH, "r", encoding="utf-8") as fh:
             cfg.update(json.load(fh))
     except FileNotFoundError:
@@ -114,17 +141,45 @@ def save_config(cfg: dict) -> None:
         log.exception("Could not write config")
 
 
+ACTIVE_LOG_DIR = LOG_DIR
+
+
 def setup_logging(debug: bool) -> None:
-    os.makedirs(LOG_DIR, exist_ok=True)
+    global ACTIVE_LOG_DIR
     root = logging.getLogger()
     root.setLevel(logging.DEBUG if debug else logging.INFO)
-    handler = RotatingFileHandler(LOG_PATH, maxBytes=1_000_000, backupCount=2, encoding="utf-8")
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
-    root.addHandler(handler)
+
+    handler = None
+    candidates = [LOG_DIR]
+    try:
+        candidates.append(os.path.join(tempfile.gettempdir(), APP_ID))
+    except Exception:
+        pass
+    candidates.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs"))
+
+    for directory in candidates:
+        try:
+            os.makedirs(directory, exist_ok=True)
+            handler = RotatingFileHandler(
+                os.path.join(directory, "app.log"),
+                maxBytes=1_000_000,
+                backupCount=2,
+                encoding="utf-8",
+            )
+            ACTIVE_LOG_DIR = directory
+            break
+        except Exception:
+            continue
+
+    if handler is not None:
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        root.addHandler(handler)
     if debug:
         stream = logging.StreamHandler()
         stream.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
         root.addHandler(stream)
+    if handler is None:
+        logging.getLogger(APP_ID).warning("Could not open a log file; continuing without file logging")
 
 
 def single_instance():
@@ -219,6 +274,7 @@ class BatteryMonitor:
         self._threads: list[threading.Thread] = []
         self._raw_prefix: Optional[bytes] = None
         self._notified: set[int] = set()
+        self._startup_notified = False
         self._last_ui = 0.0
         self._last_ui_percent: Optional[int] = None
         self._last_ui_charging: Optional[bool] = None
@@ -270,8 +326,8 @@ class BatteryMonitor:
         self.refresh_ui(force=True)
 
     def open_data_folder(self, icon=None, item=None) -> None:
-        os.makedirs(LOG_DIR, exist_ok=True)
-        os.startfile(LOG_DIR)
+        os.makedirs(ACTIVE_LOG_DIR, exist_ok=True)
+        os.startfile(ACTIVE_LOG_DIR)
 
     def quit(self, icon=None, item=None) -> None:
         self.stop_event.set()
@@ -284,6 +340,15 @@ class BatteryMonitor:
             self.state = new_state
         self.refresh_ui()
         self.maybe_notify()
+        self.maybe_startup_notice()
+
+    def maybe_startup_notice(self) -> None:
+        if self._startup_notified or self.icon is None or not self.state.known:
+            return
+        self._startup_notified = True
+        charging = " charging" if self.state.charging else ""
+        log.info("startup notice: %s%%%s", self.state.percent, charging)
+        self.icon.notify(f"Keychron K1 Pro: {self.state.percent}%{charging}", APP_NAME)
 
     def maybe_notify(self) -> None:
         state = self.state
@@ -491,6 +556,7 @@ def main() -> int:
     parser.add_argument("--debug", action="store_true")
     args = parser.parse_args()
     setup_logging(args.debug)
+    _patch_pystray_win32()
 
     mutex = single_instance()
     if mutex is None:

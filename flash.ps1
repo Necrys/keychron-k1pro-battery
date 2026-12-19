@@ -53,6 +53,15 @@ while ((Get-Date) -lt $deadline) {
     if ($out -match '0483:df11') {
         $found = $true
         Write-Output $out.Trim()
+        if ($out -match 'LIBUSB_ERROR_NOT_SUPPORTED|Cannot open DFU device') {
+            Write-Output ""
+            Write-Output "DFU driver problem: Windows cannot open 0483:df11 with libusb."
+            Write-Output "Install WinUSB with tools\zadig.exe:"
+            Write-Output "  Options -> List All Devices -> select STM32 BOOTLOADER (0483:df11)"
+            Write-Output "  -> choose WinUSB -> Replace Driver."
+            Write-Output "Then run this script again."
+            throw "DFU driver is not WinUSB/libusb-compatible."
+        }
         break
     }
     Start-Sleep -Milliseconds 750
@@ -66,6 +75,9 @@ Write-Output ""
 Write-Output "Flashing..."
 & $dfu -a 0 -s 0x08000000:leave -D $Bin
 if ($LASTEXITCODE -ne 0) {
+    Write-Output ""
+    Write-Output "If dfu-util says LIBUSB_ERROR_NOT_SUPPORTED, install WinUSB with"
+    Write-Output "tools\zadig.exe for 0483:df11, then run this script again."
     throw "dfu-util failed with exit code $LASTEXITCODE"
 }
 

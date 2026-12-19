@@ -8,6 +8,9 @@ app/.venv/
 *.log
 *.tmp
 
+# Native build artifacts
+native/build/
+
 # OS
 .DS_Store
 Thumbs.db
